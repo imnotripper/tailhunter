@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAILHUNTER — Solana Long-Tail Trading Desk</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0b0e14; color: #d7dce6; font-family: "Segoe UI", Arial, sans-serif; min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 20px 10px; border-bottom: 1px solid #1e2534; flex-wrap: wrap; }
+  .logo { font-size: 26px; font-weight: 800; letter-spacing: 2px; color: #fff; }
+  .logo span { color: #3ddc97; }
+  .tag { font-size: 12px; color: #8b93a7; border: 1px solid #2a3348; border-radius: 20px; padding: 4px 10px; }
+  .live { margin-left: auto; font-size: 12px; color: #3ddc97; }
+  .live b { color: #fff; }
+  .live.stale { color: #f5c542; }
+  main { display: grid; grid-template-columns: minmax(400px, 460px) 1fr minmax(300px, 340px); gap: 12px; padding: 12px 20px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  .panel { background: #11151f; border: 1px solid #1e2534; border-radius: 10px; padding: 12px 14px; }
+  .panel h2 { font-size: 13px; letter-spacing: 1.5px; color: #9aa3b5; text-transform: uppercase; margin-bottom: 10px; }
+  .panel h2 b { color: #3ddc97; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: #7c8598; font-weight: 600; padding: 5px 4px; border-bottom: 1px solid #232b3d; }
+  td { padding: 7px 4px; border-bottom: 1px solid #1a2130; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: #141b2c; }
+  tr.sel td { background: #182238; }
+  tr.dim td { opacity: .45; }
+  .up { color: #3ddc97; } .down { color: #ff6b6b; }
+  .risk { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+  .risk.low { background: #123524; color: #3ddc97; } .risk.med { background: #3a2f10; color: #f5c542; } .risk.high { background: #3a1717; color: #ff6b6b; }
+  .filters { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+  .filters span { font-size: 11px; background: #1a2130; border: 1px solid #2a3348; border-radius: 14px; padding: 4px 9px; color: #aab3c5; }
+  .filters label { font-size: 11.5px; color: #8b93a7; margin-left: auto; cursor: pointer; }
+  .chartwrap { background: linear-gradient(180deg, #0d1526, #11151f); border: 1px solid #232b3d; border-radius: 8px; margin-bottom: 10px; padding: 8px 10px; }
+  .chartwrap .lbl { font-size: 12px; color: #9aa3b5; margin-bottom: 4px; }
+  .chartwrap .lbl b { color: #fff; font-size: 16px; }
+  canvas#chart { width: 100%; height: 190px; display: block; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  .stat { background: #0d1119; border: 1px solid #1e2534; border-radius: 8px; padding: 8px; }
+  .stat .k { font-size: 10.5px; color: #7c8598; text-transform: uppercase; letter-spacing: .5px; }
+  .stat .v { font-size: 15px; font-weight: 700; color: #fff; margin-top: 2px; }
+  .check { font-size: 12.5px; line-height: 1.9; }
+  .check .ok { color: #3ddc97; } .check .warn { color: #f5c542; } .check .bad { color: #ff6b6b; }
+  .sizer label { display: block; font-size: 11px; color: #7c8598; margin: 8px 0 3px; text-transform: uppercase; letter-spacing: .5px; }
+  .sizer input { width: 100%; background: #0d1119; border: 1px solid #2a3348; color: #fff; border-radius: 6px; padding: 7px 9px; font-size: 13px; }
+  .big { font-size: 26px; font-weight: 800; color: #3ddc97; margin: 6px 0 2px; }
+  .gate { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .gate .g { background: #0d1119; border: 1px solid #1e2534; border-radius: 8px; padding: 8px; text-align: center; }
+  .gate .g .k { font-size: 10.5px; color: #7c8598; text-transform: uppercase; }
+  .gate .g .v { font-size: 16px; font-weight: 700; color: #fff; }
+  .badge { display: inline-block; margin-top: 10px; font-weight: 700; font-size: 12px; padding: 5px 12px; border-radius: 14px; }
+  .badge.pass { background: #123524; color: #3ddc97; }
+  .badge.fail { background: #3a1717; color: #ff6b6b; }
+  .badge.na { background: #2a2f3a; color: #aab3c5; }
+  footer { padding: 2px 20px 16px; font-size: 11.5px; color: #6b7386; display: flex; gap: 18px; flex-wrap: wrap; }
+  footer b { color: #8b93a7; }
+  .note { font-size: 11px; color: #6b7386; margin-top: 10px; line-height: 1.5; }
+  .err { color: #ff6b6b; font-size: 12.5px; padding: 8px 0; }
+  a { color: #6ea8fe; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">TAIL<span>HUNTER</span></div>
+  <div class="tag">Solana Long-Tail Desk</div>
+  <div class="tag">Paper trading only — no real funds</div>
+  <div class="live" id="livestate">● LOADING <b>Solana</b> · data: CoinGecko API + GeckoTerminal</div>
+</header>
+<main>
+  <section class="panel">
+    <h2>◈ New-pool screener <b>· Solana</b></h2>
+    <div class="filters">
+      <span>Min liq $25k</span><span>Age &lt; 24h</span><span>FDV/MCap &lt; 3×</span><span>Risk ≤ MED</span>
+      <label><input type="checkbox" id="showall"> show all new pools</label>
+    </div>
+    <div id="screener"><p class="note">Fetching new Solana pools from GeckoTerminal…</p></div>
+    <p class="note">Source: GeckoTerminal <i>/networks/solana/new_pools</i> (CoinGecko onchain data). Risk = transparent heuristic (liquidity, age, FDV/MCap, volatility, sell pressure, volume/liquidity) — see README. Rows failing the gate stay visible, dimmed, when "show all" is on.</p>
+  </section>
+
+  <section class="panel">
+    <h2 id="detail-title">Token detail — <b>select a pool</b></h2>
+    <div class="chartwrap">
+      <div class="lbl" id="chart-lbl">OHLCV 5m · GeckoTerminal</div>
+      <canvas id="chart" width="640" height="190"></canvas>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Liquidity</div><div class="v" id="st-liq">—</div></div>
+      <div class="stat"><div class="k">24h volume</div><div class="v" id="st-vol">—</div></div>
+      <div class="stat"><div class="k">FDV / MCap</div><div class="v" id="st-fdv">—</div></div>
+      <div class="stat"><div class="k">GT score</div><div class="v" id="st-gt">—</div></div>
+    </div>
+    <div class="check" id="checks"><span class="warn">▲</span> Pick a pool in the screener to run the risk checklist.</div>
+  </section>
+
+  <section class="panel sizer">
+    <h2>Position sizer + <b>backtest gate</b></h2>
+    <label>Account (paper) — USDC</label><input id="in-account" type="number" value="1000" min="10" step="10">
+    <label>Risk per trade (%)</label><input id="in-risk" type="number" value="1.0" min="0.1" max="10" step="0.1">
+    <label>Stop loss distance (%)</label><input id="in-stop" type="number" value="8.0" min="1" max="50" step="0.5">
+    <div class="big" id="sizer-risk">$10.00 risk / trade</div>
+    <div style="font-size:12px;color:#9aa3b5" id="sizer-out">Select a pool to size a position.</div>
+    <div class="gate">
+      <div class="g"><div class="k">Backtest PnL · 7d</div><div class="v" id="bt-pnl">—</div></div>
+      <div class="g"><div class="k">Win rate</div><div class="v" id="bt-win">—</div></div>
+      <div class="g"><div class="k">Max drawdown</div><div class="v" id="bt-dd">—</div></div>
+      <div class="g"><div class="k">Profit factor</div><div class="v" id="bt-pf">—</div></div>
+    </div>
+    <span class="badge na" id="bt-badge">DEV GATE: —</span>
+    <p class="note" id="bt-note">Frozen-window backtest on the selected pool's OHLCV (hourly over 7d; 15-minute candles for younger pools — the window used is always shown): breakout entry (20-candle high + 3% momentum), −8% stop, +25% target, 24h time-stop, max 3 concurrent. Costs shown, not hidden: 0.25% fee + 0.5% slippage per side. Gate = net PnL &gt; 0 AND max drawdown ≤ 25% AND ≥ 5 trades. Same discipline as our btc-race / stocks-race bots.</p>
+  </section>
+</main>
+<footer>
+  <span><b>Track:</b> Superteam Long Tail — Trading &amp; Financial Markets</span>
+  <span><b>Data:</b> CoinGecko API + GeckoTerminal (keyless, server-side cache)</span>
+  <span><b>Solana:</b> onchain DEX pool data (Raydium / Orca / Meteora / pump.fun) via GeckoTerminal</span>
+  <span><b>Disclaimer:</b> research tool + paper trading. Not financial advice. Long-tail tokens are extremely volatile.</span>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let pools = [], selected = null, detail = null, backtest = null;
+
+const fmtUsd = v => v == null ? 'n/a' : v >= 1e6 ? '$' + (v/1e6).toFixed(2) + 'M' : v >= 1e3 ? '$' + (v/1e3).toFixed(1) + 'k' : '$' + v.toFixed(2);
+const fmtPx = v => v == null ? 'n/a' : v >= 1 ? '$' + v.toFixed(4) : v >= 0.001 ? '$' + v.toFixed(6) : '$' + v.toExponential(2);
+const fmtAge = h => h == null ? '—' : h < 1 ? Math.round(h*60) + 'm' : h.toFixed(1) + 'h';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function loadScreener() {
+  try {
+    const r = await fetch('/api/screener'); const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    pools = j.pools;
+    const ls = $('livestate');
+    if (j.stale) { ls.className = 'live stale'; ls.innerHTML = '● SNAPSHOT <b>Solana</b> · cached ' + new Date(j.fetchedAt).toLocaleTimeString() + ' (upstream rate-limited — showing last good data)'; }
+    else { ls.className = 'live'; ls.innerHTML = '● LIVE <b>Solana</b> · ' + j.passing + '/' + j.pools.length + ' pools pass the gate · data: CoinGecko API + GeckoTerminal'; }
+    renderScreener();
+    const wanted = new URLSearchParams(location.search).get('pool');
+    const first = (wanted && pools.find(p => p.poolAddress === wanted)) || pools.find(p => p.passes) || pools[0];
+    if (first) selectPool(first.poolAddress);
+  } catch (e) { $('screener').innerHTML = '<p class="err">Screener unavailable: ' + esc(e.message) + '</p>'; }
+}
+
+function renderScreener() {
+  const showAll = $('showall').checked;
+  const rows = pools.filter(p => showAll || p.passes);
+  if (!rows.length) { $('screener').innerHTML = '<p class="note">No new pools pass the gate right now — enable "show all" to inspect the raw flow.</p>'; return; }
+  $('screener').innerHTML = '<table><thead><tr><th>Token / Pool</th><th>Age</th><th>Liq.</th><th>24h</th><th>Risk</th></tr></thead><tbody>' +
+    rows.map(p => '<tr data-addr="' + p.poolAddress + '" class="' + (selected === p.poolAddress ? 'sel' : '') + (p.passes ? '' : ' dim') + '">' +
+      '<td><b>' + esc(p.symbol) + '</b> / SOL<br><span style="color:#6b7386;font-size:11px">' + esc(p.dex || '') + '</span></td>' +
+      '<td>' + fmtAge(p.ageHours) + '</td><td>' + fmtUsd(p.liquidityUsd) + '</td>' +
+      '<td class="' + ((p.changeH24 ?? 0) >= 0 ? 'up' : 'down') + '">' + (p.changeH24 == null ? '—' : (p.changeH24 >= 0 ? '+' : '') + p.changeH24.toFixed(1) + '%') + '</td>' +
+      '<td><span class="risk ' + p.risk.toLowerCase() + '">' + p.risk + '</span></td></tr>').join('') +
+    '</tbody></table>';
+  document.querySelectorAll('#screener tbody tr').forEach(tr => tr.onclick = () => selectPool(tr.dataset.addr));
+}
+
+async function selectPool(addr) {
+  selected = addr; renderScreener();
+  $('detail-title').innerHTML = 'Token detail — <b>loading…</b>';
+  try {
+    const r = await fetch('/api/token/' + addr); const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    detail = j;
+    const p = j.pool;
+    $('detail-title').innerHTML = 'Token detail — <b>' + esc(p.symbol) + ' / SOL</b> · ' + esc(p.dex || '') +
+      ' · <a href="https://www.geckoterminal.com/solana/pools/' + p.poolAddress + '" target="_blank" rel="noopener">GeckoTerminal</a>' +
+      ' · <a href="https://solscan.io/token/' + p.tokenAddress + '" target="_blank" rel="noopener">Solscan</a>';
+    $('chart-lbl').innerHTML = '<b>' + fmtPx(p.priceUsd) + '</b> &nbsp;<span class="' + ((p.changeH24 ?? 0) >= 0 ? 'up' : 'down') + '">' + (p.changeH24 == null ? '' : (p.changeH24 >= 0 ? '+' : '') + p.changeH24.toFixed(1) + '% / 24h') + '</span><br>OHLCV 5m · GeckoTerminal' + (j.stale ? ' · <span class="down">cached snapshot</span>' : '');
+    $('st-liq').textContent = fmtUsd(p.liquidityUsd);
+    $('st-vol').textContent = fmtUsd(p.volumeH24);
+    $('st-fdv').textContent = p.fdvMcapRatio == null ? 'unknown' : p.fdvMcapRatio.toFixed(1) + '×';
+    $('st-gt').textContent = j.token && j.token.gtScore != null ? j.token.gtScore.toFixed(0) + '/100' : (p.gtScore != null ? p.gtScore.toFixed(0) + '/100' : 'n/a');
+    $('checks').innerHTML = j.checks.map(c => '<span class="' + (c.level === 'ok' ? 'ok' : c.level === 'warn' ? 'warn' : 'bad') + '">' + (c.level === 'ok' ? '✓' : c.level === 'warn' ? '▲' : '✕') + '</span> ' + esc(c.label)).join('<br>');
+    drawChart(j.candles);
+    updateSizer();
+    loadBacktest(addr);
+  } catch (e) { $('detail-title').innerHTML = 'Token detail — <b>error</b>'; $('checks').innerHTML = '<span class="bad">✕</span> ' + esc(e.message); }
+}
+
+function drawChart(candles) {
+  const cv = $('chart'), ctx = cv.getContext('2d');
+  const W = cv.width = cv.clientWidth * 2, H = cv.height = 380;
+  ctx.clearRect(0, 0, W, H);
+  if (!candles || candles.length < 2) { ctx.fillStyle = '#7c8598'; ctx.font = '24px sans-serif'; ctx.fillText('Not enough OHLCV data yet', 20, 60); return; }
+  const data = candles.slice(-96);
+  const hi = Math.max(...data.map(c => c.h)), lo = Math.min(...data.map(c => c.l));
+  const pad = (hi - lo) * 0.08 || hi * 0.01 || 1;
+  const y = v => H - 46 - ((v - lo + pad) / (hi - lo + 2 * pad)) * (H - 70);
+  const step = W / data.length, bw = Math.max(2, step * 0.62);
+  const vmax = Math.max(...data.map(c => c.v));
+  data.forEach((c, i) => {
+    const x = i * step + step / 2, up = c.c >= c.o;
+    ctx.strokeStyle = up ? '#3ddc97' : '#ff6b6b'; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = Math.max(1.5, bw / 4);
+    ctx.beginPath(); ctx.moveTo(x, y(c.h)); ctx.lineTo(x, y(c.l)); ctx.stroke();
+    const t = y(Math.max(c.o, c.c)), b = y(Math.min(c.o, c.c));
+    ctx.fillRect(x - bw / 2, t, bw, Math.max(2, b - t));
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(x - bw / 2, H - 34 * (c.v / (vmax || 1)) - 2, bw, 34 * (c.v / (vmax || 1)));
+    ctx.globalAlpha = 1;
+  });
+  ctx.fillStyle = '#7c8598'; ctx.font = '20px sans-serif';
+  ctx.fillText(fmtPx(hi), 8, 24); ctx.fillText(fmtPx(lo), 8, H - 44);
+}
+
+function updateSizer() {
+  const account = parseFloat($('in-account').value) || 0;
+  const riskPct = parseFloat($('in-risk').value) || 0;
+  const stopPct = parseFloat($('in-stop').value) || 0;
+  const riskCash = account * riskPct / 100;
+  $('sizer-risk').textContent = '$' + riskCash.toFixed(2) + ' risk / trade';
+  if (!detail || stopPct <= 0) { $('sizer-out').textContent = 'Select a pool to size a position.'; return; }
+  const p = detail.pool;
+  let size = riskCash / (stopPct / 100);
+  const liqCap = (p.liquidityUsd ?? 0) * 0.02;
+  let note = '';
+  if (liqCap > 0 && size > liqCap) { size = liqCap; note = ' Capped at 2% of pool liquidity — thin pools cannot absorb more without moving the price.'; }
+  const tokens = p.priceUsd ? size / p.priceUsd : 0;
+  $('sizer-out').innerHTML = 'Size <b style="color:#fff">' + esc(p.symbol) + '</b>: <b style="color:#fff">$' + size.toFixed(2) + '</b> ≈ ' + tokens.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' tokens · stop at −' + stopPct + '%.' + esc(note);
+}
+
+async function loadBacktest(addr) {
+  $('bt-badge').className = 'badge na'; $('bt-badge').textContent = 'DEV GATE: RUNNING…';
+  try {
+    const r = await fetch('/api/backtest/' + addr); const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    backtest = j;
+    if (j.status === 'INSUFFICIENT_HISTORY' || j.status === 'INSUFFICIENT_TRADES') {
+      $('bt-pnl').textContent = '—'; $('bt-win').textContent = '—'; $('bt-dd').textContent = '—'; $('bt-pf').textContent = '—';
+      $('bt-badge').className = 'badge na'; $('bt-badge').textContent = 'DEV GATE: NO VERDICT';
+      $('bt-note').textContent = j.note || ('Only ' + (j.trades ?? 0) + ' trades in the window — the gate needs ≥ 5 before it will judge. No verdict is shown rather than a fabricated one.');
+      return;
+    }
+    $('bt-pnl').innerHTML = '<span class="' + (j.netPnl >= 0 ? 'up' : 'down') + '">' + (j.netPnl >= 0 ? '+' : '−') + '$' + Math.abs(j.netPnl).toFixed(2) + '</span>';
+    $('bt-win').textContent = (j.winRate * 100).toFixed(0) + '% · ' + j.trades + ' trades';
+    $('bt-dd').textContent = '−' + (j.maxDrawdown * 100).toFixed(1) + '%';
+    $('bt-pf').textContent = j.profitFactor === Infinity ? '∞' : j.profitFactor.toFixed(2);
+    $('bt-badge').className = 'badge ' + (j.status === 'PASS' ? 'pass' : 'fail');
+    $('bt-badge').textContent = j.status === 'PASS' ? 'DEV GATE: PASS — cleared for paper trading' : 'DEV GATE: FAIL — do not touch';
+    $('bt-note').textContent = 'Frozen window ' + new Date(j.window.from).toISOString().slice(0, 10) + ' → ' + new Date(j.window.to).toISOString().slice(0, 10) + ' (' + j.window.candles + ' × ' + j.window.timeframe + ' candles), position $' + j.positionSize.toFixed(2) + '/trade on a $1,000 paper account. Costs: 0.25% fee + 0.5% slippage per side, already deducted. Past pool behaviour is not a promise — the gate only answers "would this rule have survived this pool?"';
+  } catch (e) { $('bt-badge').textContent = 'DEV GATE: ERROR'; }
+}
+
+if (new URLSearchParams(location.search).get('all') === '1') $('showall').checked = true;
+$('showall').onchange = renderScreener;
+['in-account', 'in-risk', 'in-stop'].forEach(id => $(id).oninput = updateSizer);
+loadScreener();
+setInterval(loadScreener, 240000);
+</script>
+</body>
+</html>
