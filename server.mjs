@@ -24,6 +24,7 @@ const CG = 'https://api.coingecko.com/api/v3';
 const API_KEY = process.env.COINGECKO_API_KEY || '';
 const CACHE_DIR = join(__dir, 'cache');
 const STORE_FILE = join(CACHE_DIR, 'store.json');
+const SEED_FILE = join(__dir, 'seed', 'store.json'); // real captured snapshot, cold-start fallback
 const MIN_UPSTREAM_GAP_MS = 1500; // serial queue spacing for upstream calls
 
 // ---------------------------------------------------------------- cache layer
@@ -38,6 +39,18 @@ async function loadStore() {
     const obj = JSON.parse(raw);
     for (const [k, v] of Object.entries(obj)) cache.set(k, v);
   } catch { /* cold start */ }
+  // Cold start on a fresh host (e.g. Render): cache/ is empty and the shared
+  // egress IP can be keyless-rate-limited (429) before any live fetch lands,
+  // which used to 502 the whole screener. Seed with a real captured snapshot;
+  // entries keep their capture time, so the UI labels them SNAPSHOT (stale)
+  // and the first successful live fetch replaces them.
+  if (cache.size === 0) {
+    try {
+      const raw = await readFile(SEED_FILE, 'utf8');
+      const obj = JSON.parse(raw);
+      for (const [k, v] of Object.entries(obj)) cache.set(k, v);
+    } catch { /* no seed bundled */ }
+  }
 }
 
 let saveTimer = null;
@@ -173,12 +186,16 @@ async function getScreener() {
   // The raw new_pools feed is dominated by seconds-old dust pools; trending_pools
   // adds young pools that already attracted real liquidity. Same filters apply to
   // the union — the gate, not the source, decides what passes.
-  const pages = await Promise.all([
+  // Partial success beats a blank desk: one rate-limited page must not 502
+  // the whole screener when the other pages (or the seed snapshot) are usable.
+  const settled = await Promise.allSettled([
     upstream(`${GT}/networks/solana/new_pools?include=base_token,quote_token,dex&page=1`, 180000),
     upstream(`${GT}/networks/solana/new_pools?include=base_token,quote_token,dex&page=2`, 180000),
     upstream(`${GT}/networks/solana/trending_pools?include=base_token,quote_token,dex&page=1`, 180000),
     upstream(`${GT}/networks/solana/trending_pools?include=base_token,quote_token,dex&page=2`, 180000),
   ]);
+  const pages = settled.filter(s => s.status === 'fulfilled').map(s => s.value);
+  if (!pages.length) throw settled[0].reason;
   const pools = [];
   const seen = new Set();
   let stale = false, at = 0;
