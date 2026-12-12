@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: tailhunter
+    env: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: echo no build step
+    startCommand: node server.mjs
